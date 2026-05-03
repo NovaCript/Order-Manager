@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #e13d3c;
+  --color-primary-light: #ed6c72;
+  --color-primary-dark: #6c0414;
+  --color-secondary: #9c686b;
+  --color-secondary-light: #d6a7b3;
+  --color-bg-base: #1e2936;
+  --color-bg-surface: #2c4054;
+  
+  --color-text-main: #f8fafc;
+  --color-text-muted: #cbd5e1;
+
+  --color-status-pending: #fbbf24;
+  --color-status-agreed: #60a5fa;
+  --color-status-inprogress: #c084fc;
+  --color-status-ready: #34d399;
+  --color-status-paid: #10b981;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-base);
+    color: var(--color-text-main);
+  }
+}
