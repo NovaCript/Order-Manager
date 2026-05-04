@@ -3,9 +3,10 @@ import { fetchOrders } from './api';
 import { Order } from './types';
 import OrderList from './components/OrderList';
 import OrderModal from './components/OrderModal';
-import { PlusCircle, Archive, LayoutList, Menu, X, BarChart3 } from 'lucide-react';
+import { PlusCircle, Archive, LayoutList, Menu, X, BarChart3, Download } from 'lucide-react';
 import { cn } from './lib/utils';
 import Analytics from './components/Analytics';
+import ExportModal from './components/ExportModal';
 
 export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -15,6 +16,7 @@ export default function App() {
   // Navigation
   const [currentView, setCurrentView] = useState<'active' | 'archive' | 'stats'>('active');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   useEffect(() => {
     loadOrders();
@@ -76,6 +78,14 @@ export default function App() {
           count={0}
           active={currentView === 'stats'}
           onClick={() => { setCurrentView('stats'); setMobileMenuOpen(false); }}
+        />
+        <div className="my-2 border-t border-white/5"></div>
+        <NavButton 
+          icon={<Download size={20} />} 
+          label="Выгрузка (Офлайн)" 
+          count={0}
+          active={false}
+          onClick={() => { setExportModalOpen(true); setMobileMenuOpen(false); }}
         />
       </div>
     </div>
@@ -146,6 +156,12 @@ export default function App() {
         orderId={selectedOrderId} 
         onClose={() => setModalOpen(false)} 
         onSaved={loadOrders} 
+      />
+      
+      <ExportModal 
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        orders={orders}
       />
     </div>
   );
