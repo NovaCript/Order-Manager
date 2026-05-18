@@ -1,4 +1,3 @@
-
 node_modules/
 build/
 dist/
@@ -15,6 +14,7 @@ coverage/
 .vscode/
 .idea/
 
+data.7z
 
 npm-debug.log*
 yarn-debug.log*

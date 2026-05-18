@@ -1,5 +1,32 @@
 export type OrderStatus = 'В ожидании' | 'Согласовано' | 'В работе' | 'Готов' | 'Оплачен';
 
+export interface WorkOrder {
+  id: number;
+  order_number: string;
+  work_order_number: string;
+  deceased_name: string;
+  entry_date: string;
+  amount: number;
+  is_ready: number;
+  is_paid: number;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkOrderPhoto {
+  id: number;
+  work_order_id: number;
+  type: 'BEFORE' | 'AFTER' | 'DOCUMENT';
+  filename: string;
+  filepath: string;
+  created_at: string;
+}
+
+export interface WorkOrderDetail extends WorkOrder {
+  photos: WorkOrderPhoto[];
+}
+
 export const STATUSES: OrderStatus[] = ['В ожидании', 'Согласовано', 'В работе', 'Готов', 'Оплачен'];
 
 export interface OrderItem {

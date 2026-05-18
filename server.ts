@@ -74,6 +74,30 @@ db.serialize(() => {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
   )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS work_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_number TEXT,
+    work_order_number TEXT,
+    deceased_name TEXT,
+    entry_date DATETIME,
+    amount REAL,
+    is_ready INTEGER DEFAULT 0,
+    is_paid INTEGER DEFAULT 0,
+    is_active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS work_order_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    work_order_id INTEGER,
+    type TEXT, 
+    filename TEXT,
+    filepath TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(work_order_id) REFERENCES work_orders(id) ON DELETE CASCADE
+  )`);
 });
 
 // Setup uploads path
@@ -85,7 +109,7 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    const orderId = req.params.orderId || 'general';
+    const orderId = req.params.orderId || req.params.workOrderId || 'general';
     const dir = path.join(UPLOADS_DIR, `order_${orderId}`);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
@@ -276,6 +300,116 @@ async function startServer() {
         if (err) return res.status(500).json({ error: err.message });
         
       const absolutePath = path.join(process.cwd(), (photo as any).filepath);
+        if (fs.existsSync(absolutePath)) {
+           fs.unlinkSync(absolutePath);
+        }
+        res.json({ deletedID: photoId, changes: this.changes });
+      });
+    });
+  });
+
+  // --- WORK ORDERS API ROUTES ---
+
+  app.get("/api/work-orders", (req, res) => {
+    db.all("SELECT * FROM work_orders WHERE is_active = 1 ORDER BY created_at DESC", [], (err, rows) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(rows);
+    });
+  });
+
+  app.post("/api/work-orders", (req, res) => {
+    const {
+      order_number, work_order_number, deceased_name, entry_date, amount, is_ready, is_paid
+    } = req.body;
+
+    const sql = `INSERT INTO work_orders (
+      order_number, work_order_number, deceased_name, entry_date, amount, is_ready, is_paid
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`;
+
+    const params = [
+      order_number, work_order_number, deceased_name, entry_date, amount || 0, is_ready ? 1 : 0, is_paid ? 1 : 0
+    ];
+
+    db.run(sql, params, function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: this.lastID });
+    });
+  });
+
+  app.get("/api/work-orders/:id", (req, res) => {
+    const id = req.params.id;
+    db.get("SELECT * FROM work_orders WHERE id = ?", [id], (err, workOrder: any) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (!workOrder) return res.status(404).json({ error: "Work Order not found" });
+
+      db.all("SELECT * FROM work_order_photos WHERE work_order_id = ? ORDER BY created_at DESC", [id], (err, photos) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json({ ...workOrder, photos });
+      });
+    });
+  });
+
+  app.put("/api/work-orders/:id", (req, res) => {
+    const {
+      order_number, work_order_number, deceased_name, entry_date, amount, is_ready, is_paid
+    } = req.body;
+
+    const sql = `UPDATE work_orders SET
+      order_number = ?, work_order_number = ?, deceased_name = ?, entry_date = ?, amount = ?, is_ready = ?, is_paid = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?`;
+
+    const params = [
+      order_number, work_order_number, deceased_name, entry_date, amount || 0, is_ready ? 1 : 0, is_paid ? 1 : 0, req.params.id
+    ];
+
+    db.run(sql, params, function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ changes: this.changes });
+    });
+  });
+
+  app.delete("/api/work-orders/:id", (req, res) => {
+    db.run("UPDATE work_orders SET is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [req.params.id], function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ changes: this.changes });
+    });
+  });
+
+  // Upload photo for work order
+  app.post("/api/work-orders/:workOrderId/photos", upload.single('photo'), (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+    
+    const { type } = req.body; 
+    const workOrderId = req.params.workOrderId;
+    const filename = req.file.filename;
+    // We will reuse the same folder prefix `order_` out of simplicity or name it `work_order_` 
+    // Wait, the multer setup relies on req.params.orderId/workOrderId. Since we put `req.params.workOrderId`, 
+    // `dir` will be 'order_XX' (because we used `req.params.orderId || req.params.workOrderId || 'general'`). That's fine.
+    const filepath = `/uploads/order_${workOrderId}/${filename}`; 
+
+    db.run("INSERT INTO work_order_photos (work_order_id, type, filename, filepath) VALUES (?, ?, ?, ?)", 
+      [workOrderId, type || 'BEFORE', filename, filepath], 
+      function(err) {
+        if (err) return res.status(500).json({ error: err.message });
+        
+        db.get("SELECT * FROM work_order_photos WHERE id = ?", [this.lastID], (err, photo) => {
+           if (err) return res.status(500).json({ error: err.message });
+           res.json(photo);
+        });
+      }
+    );
+  });
+
+  app.delete("/api/work-order-photos/:id", (req, res) => {
+    const photoId = req.params.id;
+    db.get("SELECT filepath FROM work_order_photos WHERE id = ?", [photoId], (err, photo) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (!photo) return res.status(404).json({ error: "Photo not found" });
+
+      db.run("DELETE FROM work_order_photos WHERE id = ?", [photoId], function(err) {
+        if (err) return res.status(500).json({ error: err.message });
+        
+        const absolutePath = path.join(process.cwd(), (photo as any).filepath);
         if (fs.existsSync(absolutePath)) {
            fs.unlinkSync(absolutePath);
         }

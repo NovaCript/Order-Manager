@@ -83,3 +83,61 @@ export async function deletePhoto(photoId: number) {
   if (!res.ok) throw new Error("Failed to delete photo");
   return res.json();
 }
+
+// Work Orders API
+
+export async function fetchWorkOrders() {
+  const res = await fetch(`${API_URL}/work-orders`);
+  if (!res.ok) throw new Error("Failed to fetch work orders");
+  return res.json();
+}
+
+export async function fetchWorkOrderDetails(id: number) {
+  const res = await fetch(`${API_URL}/work-orders/${id}`);
+  if (!res.ok) throw new Error("Failed to fetch work order details");
+  return res.json();
+}
+
+export async function createWorkOrder(data: any) {
+  const res = await fetch(`${API_URL}/work-orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error("Failed to create work order");
+  return res.json();
+}
+
+export async function updateWorkOrder(id: number, data: any) {
+  const res = await fetch(`${API_URL}/work-orders/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) throw new Error("Failed to update work order");
+  return res.json();
+}
+
+export async function deleteWorkOrder(id: number) {
+  const res = await fetch(`${API_URL}/work-orders/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to delete work order");
+  return res.json();
+}
+
+export async function uploadWorkOrderPhoto(workOrderId: number, file: File, type: string) {
+  const formData = new FormData();
+  formData.append("photo", file);
+  formData.append("type", type);
+  const res = await fetch(`${API_URL}/work-orders/${workOrderId}/photos`, {
+    method: "POST",
+    body: formData
+  });
+  if (!res.ok) throw new Error("Failed to upload photo");
+  return res.json();
+}
+
+export async function deleteWorkOrderPhoto(photoId: number) {
+  const res = await fetch(`${API_URL}/work-order-photos/${photoId}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to delete photo");
+  return res.json();
+}
